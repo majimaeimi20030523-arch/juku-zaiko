@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="塾 在庫">
+<meta name="theme-color" content="#1f4e78">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>塾 在庫管理</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Hiragino Sans", "Meiryo", sans-serif; margin: 0; background: #f5f7fa; color: #222; }
+  header { background: linear-gradient(135deg, #1f4e78, #2e7cc0); color: #fff; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  header h1 { margin: 0; font-size: 20px; }
+  .save-status { font-size: 12px; opacity: 0.85; margin-left: 10px; }
+  .tabs { display: flex; background: #fff; border-bottom: 1px solid #e1e4e8; overflow-x: auto; }
+  .tab { padding: 14px 20px; cursor: pointer; border-bottom: 3px solid transparent; font-weight: 600; color: #555; white-space: nowrap; }
+  .tab.active { color: #1f4e78; border-bottom-color: #1f4e78; }
+  .location-bar { background: #fff; padding: 10px 24px; border-bottom: 1px solid #e1e4e8; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .loc-btn { background: #f0f6fc; color: #1f4e78; border: 1px solid #d0dfee; padding: 6px 14px; border-radius: 20px; font-size: 13px; cursor: pointer; font-weight: 600; }
+  .loc-btn.active { background: #1f4e78; color: #fff; border-color: #1f4e78; }
+  .loc-btn:hover:not(.active) { background: #e1ecf7; }
+  .container { padding: 20px 24px; max-width: 1200px; margin: 0 auto; }
+  .card { background: #fff; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.05); padding: 20px; margin-bottom: 20px; }
+  h2 { margin-top: 0; color: #1f4e78; font-size: 17px; }
+  .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+  .stat { background: #f0f6fc; padding: 14px; border-radius: 8px; border-left: 4px solid #1f4e78; cursor: pointer; }
+  .stat .label { font-size: 12px; color: #666; }
+  .stat .value { font-size: 26px; font-weight: 700; color: #1f4e78; }
+  .stat.alert { background: #fff1f0; border-left-color: #c00000; }
+  .stat.alert .value { color: #c00000; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid #eee; }
+  th { background: #f0f6fc; color: #1f4e78; font-weight: 600; }
+  tr:hover { background: #fafbfc; }
+  .badge { padding: 3px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; display: inline-block; }
+  .badge.ok { background: #e6f7ed; color: #0a7a3b; }
+  .badge.low { background: #fde8e8; color: #c00000; }
+  .badge.cat { background: #eef4fb; color: #1f4e78; font-size: 11px; padding: 2px 8px; }
+  .badge.loc { background: #fff4e5; color: #b85c00; }
+  button { background: #1f4e78; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 14px; }
+  button:hover { background: #173d5d; }
+  button.ghost { background: #fff; color: #1f4e78; border: 1px solid #1f4e78; }
+  input, select { padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; font-family: inherit; }
+  .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 10px; }
+  .form-row label { display: flex; flex-direction: column; font-size: 12px; color: #555; gap: 4px; font-weight: 600; }
+  .hidden { display: none !important; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+  .toolbar input { flex: 1; min-width: 180px; }
+  .empty { text-align: center; color: #888; padding: 30px; }
+  .actions { display: flex; gap: 6px; }
+  .icon-btn { background: transparent; color: #666; padding: 4px 8px; font-size: 13px; }
+  .icon-btn:hover { background: #f0f0f0; color: #1f4e78; }
+  .stock-input { width: 70px; text-align: center; font-weight: 700; font-size: 15px; }
+  .qty-cell { display: flex; align-items: center; gap: 4px; }
+  .qty-cell button { padding: 4px 8px; font-size: 14px; background: #f0f6fc; color: #1f4e78; border: 1px solid #d0dfee; }
+  .qty-cell button:hover { background: #e1ecf7; }
+  .small { font-size: 12px; color: #777; }
+  .cat-tree { border: 1px solid #e1e4e8; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+  .cat-parent-header { display: flex; align-items: center; gap: 8px; padding: 6px; background: #f0f6fc; border-radius: 6px; font-weight: 600; color: #1f4e78; }
+  .cat-children { margin-left: 24px; margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .cat-chip { background: #eef4fb; color: #1f4e78; padding: 4px 10px; border-radius: 14px; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+  .cat-chip .x { cursor: pointer; opacity: 0.6; }
+  .cat-chip .x:hover { opacity: 1; color: #c00000; }
+  .add-inline { display: flex; gap: 6px; margin-top: 6px; }
+  .add-inline input { flex: 1; padding: 5px 8px; font-size: 13px; }
+  .add-inline button { padding: 5px 12px; font-size: 13px; }
+  .order-total { font-size: 26px; font-weight: 700; color: #c00000; }
+  @media print {
+    header, .tabs, .location-bar, .no-print, button { display: none !important; }
+  }
+
+  /* ===== スマホ対応(幅768px以下) ===== */
+  @media (max-width: 768px) {
+    html { -webkit-text-size-adjust: 100%; }
+    body { font-size: 15px; }
+    header { padding: 12px 14px; }
+    header h1 { font-size: 17px; }
+    .save-status { display: none; }
+    header > div:last-child { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+    header button { flex: 1; padding: 8px 10px; font-size: 13px; }
+
+    .tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .tab { padding: 12px 14px; font-size: 14px; }
+
+    .location-bar { padding: 10px 12px; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; white-space: nowrap; }
+    .location-bar > span { flex-shrink: 0; }
+    #locButtons { display: flex; gap: 6px; flex-wrap: nowrap; }
+    .loc-btn { padding: 8px 14px; font-size: 14px; flex-shrink: 0; }
+
+    .container { padding: 12px; }
+    .card { padding: 14px; border-radius: 10px; margin-bottom: 12px; }
+    h2 { font-size: 16px; }
+
+    .summary-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .stat { padding: 10px; }
+    .stat .value { font-size: 22px; }
+    .stat .label { font-size: 11px; }
+
+    .toolbar { gap: 6px; }
+    .toolbar input, .toolbar select { font-size: 16px; /* iOS zoom防止 */ padding: 10px; }
+
+    input, select { font-size: 16px; /* iOS zoom防止 */ padding: 10px; }
+    button { padding: 10px 16px; font-size: 15px; }
+
+    .form-row { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .form-row label { font-size: 11px; }
+
+    /* テーブルを横スクロール可能に、セルを詰める */
+    table { font-size: 13px; min-width: 100%; }
+    th, td { padding: 8px 6px; white-space: nowrap; }
+    .badge { font-size: 11px; padding: 2px 8px; }
+    .badge.cat { font-size: 10px; padding: 2px 6px; }
+
+    /* 在庫チェック画面のカウンタを大きめタッチ対応 */
+    .stock-input { width: 60px; font-size: 16px; padding: 8px 4px; }
+    .qty-cell { gap: 4px; }
+    .qty-cell button { padding: 10px 12px; font-size: 18px; min-width: 40px; }
+
+    /* 編集ボタンなどをタップしやすく */
+    .icon-btn { padding: 8px 10px; font-size: 16px; min-width: 40px; min-height: 40px; }
+    .actions { gap: 4px; }
+
+    /* 発注リストの合計数字 */
+    .order-total { font-size: 32px; }
+
+    /* カテゴリツリー */
+    .cat-tree { padding: 8px; }
+    .cat-parent-header { flex-wrap: wrap; font-size: 14px; }
+    .cat-chip { font-size: 12px; padding: 6px 10px; }
+  }
+
+  /* ===== 極小画面(400px以下) ===== */
+  @media (max-width: 400px) {
+    .summary-grid { grid-template-columns: 1fr; }
+    .form-row { grid-template-columns: 1fr; }
+    header h1 { font-size: 15px; }
+    .tab { padding: 10px 10px; font-size: 13px; }
+  }
+
+  /* タッチ操作向けのタップハイライト調整 */
+  button, .tab, .loc-btn, .icon-btn { -webkit-tap-highlight-color: rgba(31,78,120,0.15); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 style="display:inline">🏫 塾 在庫管理</h1>
+    <span class="save-status" id="saveStatus">💾 自動保存ON</span>
+  </div>
+  <div>
+    <button class="ghost" onclick="exportJSON()">📥 バックアップ</button>
+    <button class="ghost" onclick="document.getElementById('importFile').click()">📤 復元</button>
+    <input type="file" id="importFile" accept=".json" class="hidden" onchange="importFile(event)">
+  </div>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="showTab('check', this)">✅ 在庫チェック</div>
+  <div class="tab" onclick="showTab('order', this)">🛒 発注リスト</div>
+  <div class="tab" onclick="showTab('items', this)">📦 品目マスタ</div>
+  <div class="tab" onclick="showTab('categories', this)">🏷️ カテゴリ</div>
+  <div class="tab" onclick="showTab('locations', this)">🏢 場所</div>
+</div>
+
+<div class="location-bar">
+  <span style="font-weight:600; color:#555; font-size:13px;">🏢 場所:</span>
+  <div id="locButtons"></div>
+</div>
+
+<div class="container">
+
+  <!-- 在庫チェック -->
+  <section id="check">
+    <div class="card">
+      <h2>📊 サマリー</h2>
+      <div class="summary-grid" id="summaryGrid"></div>
+    </div>
+    <div class="card">
+      <h2>✅ 在庫数を入力 <span class="small">(+ / - ボタンまたは直接入力で更新)</span></h2>
+      <div class="toolbar">
+        <input id="checkSearch" placeholder="🔍 品目名で検索" oninput="renderCheck()">
+        <select id="checkCat" onchange="renderCheck()"><option value="">全大分類</option></select>
+      </div>
+      <div style="overflow-x:auto"><table id="checkTable"></table></div>
+    </div>
+  </section>
+
+  <!-- 発注リスト -->
+  <section id="order" class="hidden">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+        <div>
+          <h2 style="margin:0">🛒 発注リスト</h2>
+          <div class="small">現在数 &lt; 必要数 の品目をまとめて表示(全場所分)</div>
+        </div>
+        <div class="no-print">
+          <button class="ghost" onclick="window.print()">🖨️ 印刷</button>
+          <button class="ghost" onclick="exportOrderCSV()">📄 CSV出力</button>
+        </div>
+      </div>
+      <div style="margin-top:10px">
+        合計発注品目数: <span class="order-total" id="orderTotal">0</span>
+      </div>
+      <div style="overflow-x:auto; margin-top:14px"><table id="orderTable"></table></div>
+    </div>
+  </section>
+
+  <!-- 品目マスタ -->
+  <section id="items" class="hidden">
+    <div class="card">
+      <h2>📦 品目を登録・編集</h2>
+      <div class="form-row">
+        <label>品目名<input id="i_name" placeholder="例: ボールペン(黒)"></label>
+        <label>場所<select id="i_loc"></select></label>
+        <label>大分類<select id="i_cat" onchange="updateSubcatOptions()"></select></label>
+        <label>小分類<select id="i_subcat"></select></label>
+        <label>単位<input id="i_unit" placeholder="本/冊/個" value="個"></label>
+        <label>現在数<input id="i_current" type="number" value="0"></label>
+        <label>必要数<input id="i_min" type="number" value="10"></label>
+      </div>
+      <button onclick="saveItem()">💾 登録/更新</button>
+      <button class="ghost" onclick="clearItemForm()">クリア</button>
+      <span class="small" id="editHint"></span>
+    </div>
+    <div class="card">
+      <h2>品目一覧</h2>
+      <div class="toolbar">
+        <input id="itemSearch" placeholder="🔍 品目名で検索" oninput="renderItems()">
+      </div>
+      <div style="overflow-x:auto"><table id="itemTable"></table></div>
+    </div>
+  </section>
+
+  <!-- カテゴリ -->
+  <section id="categories" class="hidden">
+    <div class="card">
+      <h2>🏷️ カテゴリ管理</h2>
+      <div id="catTree"></div>
+      <div style="margin-top:14px; padding-top:14px; border-top: 1px solid #eee;">
+        <strong>➕ 大分類を追加</strong>
+        <div class="add-inline" style="max-width:400px">
+          <input id="newParentCat" placeholder="例: 日用品">
+          <button onclick="addParentCat()">追加</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 場所 -->
+  <section id="locations" class="hidden">
+    <div class="card">
+      <h2>🏢 場所(校舎)管理</h2>
+      <div id="locList"></div>
+      <div style="margin-top:14px; padding-top:14px; border-top: 1px solid #eee;">
+        <strong>➕ 場所を追加</strong>
+        <div class="add-inline" style="max-width:400px">
+          <input id="newLoc" placeholder="例: 南口">
+          <button onclick="addLocation()">追加</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+const STORAGE_KEY = 'juku_inventory_simple_v1';
+let state = { items: [], categories: {}, locations: [] };
+let currentLocation = '__ALL__';
+let editingId = null;
+
+function defaultState() {
+  return {
+    locations: ['A館','B館','C館','高校部','西口','川越BASE'],
+    categories: {
+      '文具・消耗品': ['筆記具','紙','掲示物','整理用品'],
+      '備品・機材': ['PC','タブレット','印刷','その他'],
+      '景品・お菓子類': ['お菓子','文具景品','その他'],
+      '日用品': ['清掃','衛生用品','その他'],
+      '教材・テキスト': ['国語','数学','英語','理科','社会','その他'],
+    },
+    items: [
+      {id:uid(), loc:'A館', cat:'文具・消耗品', subcat:'筆記具', name:'ボールペン(黒)', unit:'本', current:12, min:30},
+      {id:uid(), loc:'A館', cat:'文具・消耗品', subcat:'紙', name:'コピー用紙A4', unit:'束', current:5, min:10},
+      {id:uid(), loc:'B館', cat:'文具・消耗品', subcat:'筆記具', name:'ボールペン(黒)', unit:'本', current:25, min:30},
+      {id:uid(), loc:'B館', cat:'備品・機材', subcat:'印刷', name:'プリンタートナー', unit:'本', current:1, min:3},
+      {id:uid(), loc:'C館', cat:'景品・お菓子類', subcat:'お菓子', name:'チョコレート', unit:'個', current:15, min:50},
+      {id:uid(), loc:'高校部', cat:'文具・消耗品', subcat:'筆記具', name:'ホワイトボードマーカー', unit:'本', current:8, min:10},
+      {id:uid(), loc:'西口', cat:'文具・消耗品', subcat:'紙', name:'コピー用紙A4', unit:'束', current:3, min:8},
+      {id:uid(), loc:'川越BASE', cat:'日用品', subcat:'衛生用品', name:'アルコール消毒液', unit:'本', current:2, min:5},
+    ],
+  };
+}
+
+function uid() { return 'i' + Math.random().toString(36).slice(2,10); }
+
+// ======= 自動保存 =======
+function save() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    flashSaveStatus();
+  } catch(e) { document.getElementById('saveStatus').textContent = '⚠️ 保存失敗'; }
+}
+function load() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) state = JSON.parse(raw);
+    else { state = defaultState(); save(); }
+  } catch(e) { state = defaultState(); }
+}
+let flashTimer = null;
+function flashSaveStatus() {
+  const el = document.getElementById('saveStatus');
+  if (!el) return;
+  el.textContent = '✅ 保存しました';
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { el.textContent = '💾 自動保存ON'; }, 1200);
+}
+
+function shortage(i) { return Math.max(0, Number(i.min) - Number(i.current)); }
+function isLow(i) { return shortage(i) > 0; }
+
+// ======= タブ =======
+function showTab(id, el) {
+  document.querySelectorAll('.tabs .tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  ['check','order','items','categories','locations'].forEach(s => {
+    document.getElementById(s).classList.toggle('hidden', s !== id);
+  });
+  renderAll();
+}
+
+function filterByLoc(items) {
+  if (currentLocation === '__ALL__') return items;
+  return items.filter(i => i.loc === currentLocation);
+}
+function setLocation(loc) { currentLocation = loc; renderAll(); }
+
+// ======= レンダリング =======
+function renderAll() {
+  renderLocationButtons();
+  renderLocationOptions();
+  renderSummary();
+  renderCheck();
+  renderOrder();
+  renderItems();
+  renderItemCatOptions();
+  renderCheckCatOptions();
+  renderCategoryTree();
+  renderLocationList();
+}
+
+function renderLocationButtons() {
+  const div = document.getElementById('locButtons');
+  let html = `<button class="loc-btn ${currentLocation==='__ALL__'?'active':''}" onclick="setLocation('__ALL__')">全場所</button>`;
+  state.locations.forEach(loc => {
+    html += `<button class="loc-btn ${currentLocation===loc?'active':''}" onclick="setLocation('${loc.replace(/'/g,"\\'")}')">${loc}</button>`;
+  });
+  div.innerHTML = html;
+}
+
+function renderLocationOptions() {
+  const sel = document.getElementById('i_loc');
+  if (!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = state.locations.map(l => `<option>${l}</option>`).join('');
+  if (state.locations.includes(prev)) sel.value = prev;
+  else if (currentLocation !== '__ALL__') sel.value = currentLocation;
+}
+
+function renderItemCatOptions() {
+  const catSel = document.getElementById('i_cat');
+  const prev = catSel.value;
+  catSel.innerHTML = Object.keys(state.categories).map(c => `<option>${c}</option>`).join('');
+  if (Object.keys(state.categories).includes(prev)) catSel.value = prev;
+  updateSubcatOptions();
+}
+
+function renderCheckCatOptions() {
+  const sel = document.getElementById('checkCat');
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">全大分類</option>' + Object.keys(state.categories).map(c => `<option>${c}</option>`).join('');
+  sel.value = prev;
+}
+
+function updateSubcatOptions() {
+  const cat = document.getElementById('i_cat').value;
+  const sub = document.getElementById('i_subcat');
+  const subs = state.categories[cat] || [];
+  const prev = sub.value;
+  sub.innerHTML = '<option value="">(未指定)</option>' + subs.map(s => `<option>${s}</option>`).join('');
+  if (subs.includes(prev)) sub.value = prev;
+}
+
+function renderSummary() {
+  const grid = document.getElementById('summaryGrid');
+  grid.innerHTML = '';
+  if (currentLocation === '__ALL__') {
+    state.locations.forEach(loc => {
+      const its = state.items.filter(i => i.loc === loc);
+      if (its.length === 0) return;
+      const alerts = its.filter(isLow).length;
+      const totalShort = its.reduce((s,i) => s + shortage(i), 0);
+      grid.innerHTML += `
+        <div class="stat ${alerts > 0 ? 'alert' : ''}" onclick="setLocation('${loc.replace(/'/g,"\\'")}')">
+          <div class="label">🏢 ${loc}</div>
+          <div class="value">${alerts}</div>
+          <div class="small">不足品目 / 不足合計 ${totalShort}</div>
+        </div>`;
+    });
+    const totalAlert = state.items.filter(isLow).length;
+    grid.innerHTML += `
+      <div class="stat ${totalAlert > 0 ? 'alert' : ''}">
+        <div class="label">⚠️ 要発注 合計(全場所)</div>
+        <div class="value">${totalAlert}</div>
+        <div class="small">品目</div>
+      </div>`;
+  } else {
+    const its = state.items.filter(i => i.loc === currentLocation);
+    Object.keys(state.categories).forEach(cat => {
+      const ci = its.filter(i => i.cat === cat);
+      if (ci.length === 0) return;
+      const alerts = ci.filter(isLow).length;
+      grid.innerHTML += `
+        <div class="stat ${alerts > 0 ? 'alert' : ''}">
+          <div class="label">${cat}</div>
+          <div class="value">${alerts}</div>
+          <div class="small">不足 / 全${ci.length}品目</div>
+        </div>`;
+    });
+    const totalAlert = its.filter(isLow).length;
+    grid.innerHTML += `
+      <div class="stat ${totalAlert > 0 ? 'alert' : ''}">
+        <div class="label">⚠️ ${currentLocation} 要発注</div>
+        <div class="value">${totalAlert}</div>
+        <div class="small">品目</div>
+      </div>`;
+  }
+}
+
+function renderCheck() {
+  const search = (document.getElementById('checkSearch')?.value || '').toLowerCase();
+  const catFilter = document.getElementById('checkCat')?.value || '';
+  const t = document.getElementById('checkTable');
+  let html = '<tr><th>場所</th><th>分類</th><th>品目名</th><th>現在数</th><th>必要数</th><th>不足</th><th>状態</th></tr>';
+  const list = filterByLoc(state.items).filter(i => {
+    if (catFilter && i.cat !== catFilter) return false;
+    if (search && !i.name.toLowerCase().includes(search)) return false;
+    return true;
+  }).sort((a,b) => (a.loc||'').localeCompare(b.loc||'') || (a.cat||'').localeCompare(b.cat||''));
+  if (list.length === 0) html += '<tr><td colspan="7" class="empty">品目がありません</td></tr>';
+  list.forEach(i => {
+    const sh = shortage(i);
+    const low = isLow(i);
+    html += `<tr>
+      <td><span class="badge loc">${i.loc||'-'}</span></td>
+      <td><span class="badge cat">${i.cat}</span>${i.subcat ? ' <span class="badge cat">'+i.subcat+'</span>' : ''}</td>
+      <td><strong>${i.name}</strong></td>
+      <td class="qty-cell">
+        <button onclick="adjustCurrent('${i.id}', -1)">−</button>
+        <input class="stock-input" type="number" value="${i.current}" onchange="setCurrent('${i.id}', this.value)">
+        <button onclick="adjustCurrent('${i.id}', 1)">＋</button>
+        <span class="small">${i.unit}</span>
+      </td>
+      <td>${i.min} ${i.unit}</td>
+      <td>${sh > 0 ? '<strong style="color:#c00000">'+sh+'</strong> '+i.unit : '-'}</td>
+      <td><span class="badge ${low?'low':'ok'}">${low?'要発注':'OK'}</span></td>
+    </tr>`;
+  });
+  t.innerHTML = html;
+}
+
+function adjustCurrent(id, delta) {
+  const it = state.items.find(x => x.id === id);
+  if (!it) return;
+  it.current = Math.max(0, Number(it.current) + delta);
+  save(); renderAll();
+}
+function setCurrent(id, val) {
+  const it = state.items.find(x => x.id === id);
+  if (!it) return;
+  it.current = Math.max(0, Number(val) || 0);
+  save(); renderAll();
+}
+
+function renderOrder() {
+  const t = document.getElementById('orderTable');
+  const lows = state.items.filter(isLow)
+    .sort((a,b) => (a.loc||'').localeCompare(b.loc||'') || a.name.localeCompare(b.name));
+  document.getElementById('orderTotal').textContent = lows.length;
+  let html = '<tr><th>場所</th><th>分類</th><th>品目名</th><th>現在</th><th>必要</th><th>発注数</th></tr>';
+  if (lows.length === 0) {
+    html += '<tr><td colspan="6" class="empty">✅ 発注が必要な品目はありません</td></tr>';
+  } else {
+    lows.forEach(i => {
+      html += `<tr>
+        <td><span class="badge loc">${i.loc||'-'}</span></td>
+        <td><span class="badge cat">${i.cat}</span></td>
+        <td><strong>${i.name}</strong></td>
+        <td>${i.current} ${i.unit}</td>
+        <td>${i.min} ${i.unit}</td>
+        <td><strong style="color:#c00000;font-size:15px">${shortage(i)}</strong> ${i.unit}</td>
+      </tr>`;
+    });
+  }
+  t.innerHTML = html;
+}
+
+function renderItems() {
+  const search = (document.getElementById('itemSearch')?.value || '').toLowerCase();
+  const t = document.getElementById('itemTable');
+  let html = '<tr><th>場所</th><th>分類</th><th>品目名</th><th>現在</th><th>必要</th><th>状態</th><th></th></tr>';
+  const list = filterByLoc(state.items).filter(i => !search || i.name.toLowerCase().includes(search))
+    .sort((a,b) => (a.loc||'').localeCompare(b.loc||''));
+  if (list.length === 0) html += '<tr><td colspan="7" class="empty">品目がありません</td></tr>';
+  list.forEach(i => {
+    const low = isLow(i);
+    html += `<tr>
+      <td><span class="badge loc">${i.loc||'-'}</span></td>
+      <td><span class="badge cat">${i.cat}</span>${i.subcat ? ' <span class="badge cat">'+i.subcat+'</span>' : ''}</td>
+      <td>${i.name}</td>
+      <td>${i.current} ${i.unit}</td>
+      <td>${i.min} ${i.unit}</td>
+      <td><span class="badge ${low?'low':'ok'}">${low?'要発注':'OK'}</span></td>
+      <td class="actions">
+        <button class="icon-btn" onclick="editItem('${i.id}')">✏️</button>
+        <button class="icon-btn" onclick="deleteItem('${i.id}')">🗑️</button>
+      </td>
+    </tr>`;
+  });
+  t.innerHTML = html;
+}
+
+function renderCategoryTree() {
+  const tree = document.getElementById('catTree');
+  const cats = Object.keys(state.categories);
+  let html = '';
+  cats.forEach(parent => {
+    const subs = state.categories[parent] || [];
+    const used = state.items.filter(i => i.cat === parent).length;
+    html += `
+      <div class="cat-tree">
+        <div class="cat-parent-header">
+          <span>📁 ${parent}</span>
+          <span class="small" style="font-weight:normal">(品目 ${used}件)</span>
+          <div style="margin-left:auto">
+            <button class="icon-btn" onclick="renameParent('${encodeURIComponent(parent)}')">✏️</button>
+            <button class="icon-btn" onclick="deleteParent('${encodeURIComponent(parent)}')" style="color:#c00000">🗑️</button>
+          </div>
+        </div>
+        <div class="cat-children">
+          ${subs.map(s => `<div class="cat-chip">${s} <span class="x" onclick="deleteSubcat('${encodeURIComponent(parent)}','${encodeURIComponent(s)}')">×</span></div>`).join('')}
+          ${subs.length === 0 ? '<span class="small">(小分類なし)</span>' : ''}
+        </div>
+        <div class="add-inline">
+          <input placeholder="小分類を追加" onkeydown="if(event.key==='Enter'){addSubcat('${encodeURIComponent(parent)}', this.value); this.value=''}">
+          <button onclick="const inp=this.previousElementSibling; addSubcat('${encodeURIComponent(parent)}', inp.value); inp.value=''">追加</button>
+        </div>
+      </div>`;
+  });
+  tree.innerHTML = html;
+}
+
+function renderLocationList() {
+  const div = document.getElementById('locList');
+  if (state.locations.length === 0) { div.innerHTML = '<div class="empty">場所がありません</div>'; return; }
+  let html = '<table><tr><th>場所名</th><th>品目数</th><th>要発注</th><th></th></tr>';
+  state.locations.forEach((loc, idx) => {
+    const its = state.items.filter(i => i.loc === loc);
+    const alerts = its.filter(isLow).length;
+    html += `<tr>
+      <td><strong>${loc}</strong></td>
+      <td>${its.length}</td>
+      <td>${alerts > 0 ? '<span class="badge low">'+alerts+'</span>' : '<span class="badge ok">0</span>'}</td>
+      <td class="actions">
+        <button class="icon-btn" onclick="renameLocation(${idx})">✏️</button>
+        <button class="icon-btn" onclick="deleteLocation(${idx})" style="color:#c00000">🗑️</button>
+      </td>
+    </tr>`;
+  });
+  html += '</table>';
+  div.innerHTML = html;
+}
+
+// ======= 品目操作 =======
+function saveItem() {
+  const name = document.getElementById('i_name').value.trim();
+  if (!name) { alert('品目名は必須です'); return; }
+  const data = {
+    name,
+    loc: document.getElementById('i_loc').value,
+    cat: document.getElementById('i_cat').value,
+    subcat: document.getElementById('i_subcat').value,
+    unit: document.getElementById('i_unit').value || '個',
+    current: Number(document.getElementById('i_current').value) || 0,
+    min: Number(document.getElementById('i_min').value) || 0,
+  };
+  if (editingId) {
+    const idx = state.items.findIndex(i => i.id === editingId);
+    if (idx >= 0) state.items[idx] = { ...state.items[idx], ...data };
+  } else {
+    state.items.push({ id: uid(), ...data });
+  }
+  clearItemForm();
+  save(); renderAll();
+}
+
+function clearItemForm() {
+  editingId = null;
+  document.getElementById('editHint').textContent = '';
+  document.getElementById('i_name').value = '';
+  document.getElementById('i_unit').value = '個';
+  document.getElementById('i_current').value = 0;
+  document.getElementById('i_min').value = 10;
+}
+
+function editItem(id) {
+  const i = state.items.find(x => x.id === id);
+  if (!i) return;
+  editingId = id;
+  document.getElementById('editHint').textContent = '✏️ 編集中: ' + i.name;
+  document.getElementById('i_name').value = i.name;
+  document.getElementById('i_loc').value = i.loc;
+  document.getElementById('i_cat').value = i.cat;
+  updateSubcatOptions();
+  document.getElementById('i_subcat').value = i.subcat || '';
+  document.getElementById('i_unit').value = i.unit;
+  document.getElementById('i_current').value = i.current;
+  document.getElementById('i_min').value = i.min;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function deleteItem(id) {
+  if (!confirm('この品目を削除しますか?')) return;
+  state.items = state.items.filter(i => i.id !== id);
+  save(); renderAll();
+}
+
+// ======= カテゴリ操作 =======
+function addParentCat() {
+  const inp = document.getElementById('newParentCat');
+  const name = inp.value.trim();
+  if (!name) return;
+  if (state.categories[name]) { alert('同名があります'); return; }
+  state.categories[name] = [];
+  inp.value = '';
+  save(); renderAll();
+}
+function deleteParent(encoded) {
+  const name = decodeURIComponent(encoded);
+  const used = state.items.filter(i => i.cat === name).length;
+  if (used > 0 && !confirm(`「${name}」は${used}件の品目で使用中。続行?`)) return;
+  if (used === 0 && !confirm(`「${name}」を削除しますか?`)) return;
+  state.items.forEach(i => { if (i.cat === name) { i.cat = '(未分類)'; i.subcat = ''; } });
+  if (used > 0 && !state.categories['(未分類)']) state.categories['(未分類)'] = [];
+  delete state.categories[name];
+  save(); renderAll();
+}
+function renameParent(encoded) {
+  const oldName = decodeURIComponent(encoded);
+  const newName = prompt('新しい大分類名:', oldName);
+  if (!newName || newName === oldName) return;
+  if (state.categories[newName]) { alert('同名があります'); return; }
+  state.categories[newName] = state.categories[oldName];
+  delete state.categories[oldName];
+  state.items.forEach(i => { if (i.cat === oldName) i.cat = newName; });
+  save(); renderAll();
+}
+function addSubcat(encoded, name) {
+  const parent = decodeURIComponent(encoded);
+  const n = (name || '').trim();
+  if (!n) return;
+  if (!state.categories[parent]) state.categories[parent] = [];
+  if (state.categories[parent].includes(n)) { alert('既にあります'); return; }
+  state.categories[parent].push(n);
+  save(); renderAll();
+}
+function deleteSubcat(encP, encS) {
+  const parent = decodeURIComponent(encP);
+  const sub = decodeURIComponent(encS);
+  state.categories[parent] = state.categories[parent].filter(s => s !== sub);
+  state.items.forEach(i => { if (i.cat === parent && i.subcat === sub) i.subcat = ''; });
+  save(); renderAll();
+}
+
+// ======= 場所操作 =======
+function addLocation() {
+  const inp = document.getElementById('newLoc');
+  const name = inp.value.trim();
+  if (!name) return;
+  if (state.locations.includes(name)) { alert('同名があります'); return; }
+  state.locations.push(name);
+  inp.value = '';
+  save(); renderAll();
+}
+function renameLocation(idx) {
+  const oldName = state.locations[idx];
+  const newName = prompt('新しい場所名:', oldName);
+  if (!newName || newName === oldName) return;
+  if (state.locations.includes(newName)) { alert('同名があります'); return; }
+  state.locations[idx] = newName;
+  state.items.forEach(i => { if (i.loc === oldName) i.loc = newName; });
+  if (currentLocation === oldName) currentLocation = newName;
+  save(); renderAll();
+}
+function deleteLocation(idx) {
+  const name = state.locations[idx];
+  const used = state.items.filter(i => i.loc === name).length;
+  if (used > 0 && !confirm(`「${name}」には${used}件の品目があります。削除すると場所が空欄になります。続行?`)) return;
+  if (used === 0 && !confirm(`「${name}」を削除しますか?`)) return;
+  state.items.forEach(i => { if (i.loc === name) i.loc = ''; });
+  state.locations.splice(idx, 1);
+  if (currentLocation === name) currentLocation = '__ALL__';
+  save(); renderAll();
+}
+
+// ======= バックアップ / エクスポート =======
+function exportJSON() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `塾_在庫_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+function importFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = (ev) => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (data.items) { state = { items: data.items, categories: data.categories || {}, locations: data.locations || [] }; save(); renderAll(); alert('復元しました'); }
+      else alert('不正なファイル');
+    } catch(err) { alert('エラー: ' + err.message); }
+  };
+  r.readAsText(file);
+}
+function exportOrderCSV() {
+  const lows = state.items.filter(isLow).sort((a,b) => (a.loc||'').localeCompare(b.loc||''));
+  let csv = '\uFEFF場所,大分類,小分類,品目名,現在数,必要数,発注数,単位\n';
+  lows.forEach(i => {
+    csv += `"${i.loc||''}","${i.cat||''}","${i.subcat||''}","${i.name}",${i.current},${i.min},${shortage(i)},"${i.unit}"\n`;
+  });
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `発注リスト_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+load();
+renderAll();
+
+// Service Worker 登録(オフライン対応)
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
